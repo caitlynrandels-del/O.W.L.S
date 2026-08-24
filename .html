@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oroboro - Node & Synapse Visualizer</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0f1117;
+            color: #f8fafc;
+            font-family: monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.15);
+            border-radius: 8px;
+            background: #0f1117;
+        }
+        .header {
+            margin-bottom: 12px;
+            font-size: 14px;
+            letter-spacing: 2px;
+            color: #38bdf8;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">Oroboro // Real-Time Synapse Telemetry</div>
+    <canvas id="oroboroCanvas" width="800" height="500"></canvas>
+
+    <script>
+        const canvas = document.getElementById('oroboroCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Define Graph Nodes
+        const nodes = [
+            { id: 'input', x: 150, y: 250, radius: 16, label: 'Input_Node', color: '#38bdf8' },
+            { id: 'n1',    x: 300, y: 150, radius: 12, label: '',           color: '#818cf8' },
+            { id: 'n2',    x: 300, y: 350, radius: 12, label: '',           color: '#818cf8' },
+            { id: 'core',  x: 400, y: 250, radius: 14, label: 'Synapse_Core',color: '#38bdf8' },
+            { id: 'n3',    x: 500, y: 120, radius: 10, label: '',           color: '#c084fc' },
+            { id: 'n4',    x: 500, y: 380, radius: 10, label: '',           color: '#c084fc' },
+            { id: 'output',x: 650, y: 250, radius: 18, label: 'State_Output',color: '#38bdf8' }
+        ];
+
+        // Define Synapses (Edges connecting node IDs)
+        const synapsePairs = [
+            ['input', 'n1'],
+            ['input', 'n2'],
+            ['n1', 'core'],
+            ['n2', 'core'],
+            ['n1', 'n3'],
+            ['n2', 'n4'],
+            ['core', 'output'],
+            ['n3', 'output'],
+            ['n4', 'output']
+        ];
+
+        // Map nodes by ID for quick lookup
+        const nodeMap = {};
+        nodes.forEach(n => nodeMap[n.id] = n);
+
+        // Build edges array with direct references
+        const synapses = synapsePairs.map(pair => ({
+            from: nodeMap[pair[0]],
+            to: nodeMap[pair[1]],
+            packets: []
+        }));
+
+        // Packet factory: continually generate data pulses along random paths
+        function spawnPacket() {
+            const synapse = synapses[Math.floor(Math.random() * synapses.length)];
+            // Randomly choose direction (0 = forward, 1 = reverse)
+            const reverse = Math.random() > 0.5;
+            
+            synapse.packets.push({
+                progress: reverse ? 1.0 : 0.0,
+                speed: (Math.random() * 0.008 + 0.004) * (reverse ? -1 : 1),
+                color: Math.random() > 0.3 ? '#38bdf8' : '#c084fc'
+            });
+        }
+
+        // Spawn initial batch of packets
+        for (let i = 0; i < 12; i++) {
+            spawnPacket();
+        }
+
+        // Main animation loop
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Draw Synapses & Packets
+            synapses.forEach(syn => {
+                // Draw edge line
+                ctx.beginPath();
+                ctx.moveTo(syn.from.x, syn.from.y);
+                ctx.lineTo(syn.to.x, syn.to.y);
+                
+                const grad = ctx.createLinearGradient(syn.from.x, syn.from.y, syn.to.x, syn.to.y);
+                grad.addColorStop(0, 'rgba(56, 189, 248, 0.3)');
+                grad.addColorStop(1, 'rgba(129, 140, 248, 0.1)');
+                
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Update and draw packets along this synapse
+                for (let i = syn.packets.length - 1; i >= 0; i--) {
+                    let pkt = syn.packets[i];
+                    pkt.progress += pkt.speed;
+
+                    // Remove packet when it reaches the end of its path
+                    if (pkt.progress > 1.0 || pkt.progress < 0.0) {
+                        syn.packets.splice(i, 1);
+                        spawnPacket(); // Spawn a replacement elsewhere
+                        continue;
+                    }
+
+                    // Calculate interpolated coordinate
+                    const px = syn.from.x + (syn.to.x - syn.from.x) * pkt.progress;
+                    const py = syn.from.y + (syn.to.y - syn.from.y) * pkt.progress;
+
+                    // Draw glowing pulse dot
+                    ctx.save();
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = pkt.color;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+
+            // 2. Draw Nodes
+            nodes.forEach(node => {
+                // Outer ring
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#0f1117';
+                ctx.strokeStyle = node.color;
+                ctx.lineWidth = node.id === 'input' || node.id === 'output' ? 4 : 3;
+                
+                // Add soft glow to nodes
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = node.color;
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0; // reset
+
+                // Inner core dot
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, node.radius * 0.35, 0, Math.PI * 2);
+                ctx.fillStyle = node.color;
+                ctx.fill();
+
+                // Draw label if present
+                if (node.label) {
+                    ctx.font = '11px monospace';
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(node.label, node.x, node.y + node.radius + 16);
+                }
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start animation loop
+        animate();
+    </script>
+</body>
+</html>
