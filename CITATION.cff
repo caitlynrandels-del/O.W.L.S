@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: If you use or reference this work, please cite it as below.
+authors:
+  - family-names: Randels
+    given-names: Caitlyn Connor
+title: "O.W.L.S"
+repository-code: "https://github.com/caitlynrandels-del/O.W.L.S"
+date-released: "2026-08-23"
